@@ -1,8 +1,11 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using ChessDotNet;
 
 public class ChessInteractionManager : MonoBehaviour
 {
+    private ChessGame chessGame;
+    
     private Renderer hoveredPiece;
     private Color pieceOriginalColor;
     
@@ -22,18 +25,25 @@ public class ChessInteractionManager : MonoBehaviour
 
     private Plane dragPlane;
     private StockfishClient stockfish;
+    
+    private bool isPlayerTurn => chessGame.WhoseTurn == Player.White;
+    private bool gameOver = false;
 
     void Start()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
+        chessGame = new ChessGame();
+
+        var uiGo = new GameObject("ChessUI");
+        uiGo.AddComponent<ChessGameUI>();
+
         stockfish = gameObject.GetComponent<StockfishClient>();
-        if (stockfish == null)
-        {
-            stockfish = gameObject.AddComponent<StockfishClient>();
-        }
+        if (stockfish == null) stockfish = gameObject.AddComponent<StockfishClient>();
         stockfish.StartEngine();
+        
+        UpdateUI();
     }
 
     void Update()
@@ -44,17 +54,26 @@ public class ChessInteractionManager : MonoBehaviour
             Cursor.lockState = CursorLockMode.None;
         }
 
-        if (Camera.main == null || Mouse.current == null) return;
+        if (Camera.main == null || Mouse.current == null || gameOver) return;
+
+        // InteractionMenu blocks interaction if open
+        if (InteractionMenuController.Instance != null && InteractionMenuController.Instance.IsOpen)
+        {
+            if (Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                InteractionMenuController.Instance.SelectCurrent();
+            }
+            return;
+        }
 
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        bool isMousePressed = Mouse.current.leftButton.isPressed;
         bool isMouseJustPressed = Mouse.current.leftButton.wasPressedThisFrame;
         bool isMouseJustReleased = Mouse.current.leftButton.wasReleasedThisFrame;
 
         if (draggedPiece != null)
         {
-            // --- DRAGGING LOGIC ---
+            // DRAGGING
             if (dragPlane.Raycast(ray, out float enter))
             {
                 Vector3 hitPoint = ray.GetPoint(enter);
@@ -88,9 +107,9 @@ public class ChessInteractionManager : MonoBehaviour
                 DropPiece();
             }
         }
-        else
+        else if (isPlayerTurn)
         {
-            // --- HOVER LOGIC ---
+            // HOVER
             RaycastHit hit;
             Renderer foundPiece = null;
 
@@ -98,7 +117,14 @@ public class ChessInteractionManager : MonoBehaviour
             {
                 if (hit.transform.parent != null && hit.transform.parent.name == "ChessPieces")
                 {
-                    foundPiece = hit.transform.GetComponent<Renderer>();
+                    // Check if it belongs to white!
+                    int px = Mathf.RoundToInt(hit.transform.position.x);
+                    int pz = Mathf.RoundToInt(hit.transform.position.z);
+                    var logicalPiece = chessGame.GetPieceAt(new Position(GetNotation(px, pz)));
+                    if (logicalPiece != null && logicalPiece.Owner == Player.White)
+                    {
+                        foundPiece = hit.transform.GetComponent<Renderer>();
+                    }
                 }
             }
 
@@ -158,9 +184,6 @@ public class ChessInteractionManager : MonoBehaviour
 
         if (draggedCollider != null) draggedCollider.enabled = true;
 
-        Vector3 dropPos = draggedPiece.transform.position;
-        dropPos.y = draggedOriginalY;
-
         if (hoveredSquare != null)
         {
             int targetX = Mathf.RoundToInt(hoveredSquare.transform.position.x);
@@ -168,102 +191,216 @@ public class ChessInteractionManager : MonoBehaviour
             
             if (targetX != dragStartX || targetZ != dragStartZ)
             {
-                // Capture logic
-                var piecesRoot = GameObject.Find("ChessPieces");
-                if (piecesRoot != null)
+                string startPos = GetNotation(dragStartX, dragStartZ);
+                string endPos = GetNotation(targetX, targetZ);
+                
+                var logicalPiece = chessGame.GetPieceAt(new Position(startPos));
+                
+                // Promotion check
+                if (logicalPiece != null && logicalPiece.GetFenCharacter() == 'P' && targetZ == 7)
                 {
-                    foreach (Transform p in piecesRoot.transform)
+                    SnapVisually(targetX, targetZ); // Temporarily put it there
+                    
+                    var options = new RadialMenuOption[]
                     {
-                        if (p == draggedPiece.transform) continue;
-                        
-                        int px = Mathf.RoundToInt(p.position.x);
-                        int pz = Mathf.RoundToInt(p.position.z);
-                        
-                        if (px == targetX && pz == targetZ)
-                        {
-                            Destroy(p.gameObject);
-                            break;
-                        }
-                    }
+                        new RadialMenuOption { DisplayName = "Queen", OnSelect = () => FinalizePromotion(startPos, endPos, 'Q') },
+                        new RadialMenuOption { DisplayName = "Rook", OnSelect = () => FinalizePromotion(startPos, endPos, 'R') },
+                        new RadialMenuOption { DisplayName = "Bishop", OnSelect = () => FinalizePromotion(startPos, endPos, 'B') },
+                        new RadialMenuOption { DisplayName = "Knight", OnSelect = () => FinalizePromotion(startPos, endPos, 'N') }
+                    };
+                    InteractionMenuController.Instance.OpenMenu(options);
+                    ClearSquareHighlight();
+                    draggedPiece = null;
+                    return;
                 }
 
-                string move = GetNotation(dragStartX, dragStartZ) + GetNotation(targetX, targetZ);
-                Debug.Log($"[Chess] Player moved: {move}");
-                ProcessMove(move);
+                var move = new Move(startPos, endPos, Player.White);
+                if (chessGame.IsValidMove(move))
+                {
+                    ExecuteMoveVisuallyAndLogically(move);
+                    ClearSquareHighlight();
+                    draggedPiece = null;
+                    FireStockfish();
+                    return;
+                }
             }
-
-            dropPos.x = targetX;
-            dropPos.z = targetZ;
         }
-        else 
-        {
-            dropPos.x = dragStartX;
-            dropPos.z = dragStartZ;
-        }
+        
+        // Invalid or cancelled drop
+        SnapVisually(dragStartX, dragStartZ);
+        ClearSquareHighlight();
+        draggedPiece = null;
+    }
 
+    void SnapVisually(int x, int z)
+    {
+        Vector3 pos = draggedPiece.transform.position;
+        pos.x = x;
+        pos.z = z;
+        pos.y = draggedOriginalY;
+        
+        draggedPiece.transform.position = pos;
+        draggedPiece.material.color = pieceOriginalColor;
+        
         var anim = draggedPiece.gameObject.AddComponent<ChessPieceHoverAnim>();
         anim.originalY = draggedOriginalY;
         anim.targetY = draggedOriginalY;
-        
-        draggedPiece.transform.position = new Vector3(dropPos.x, draggedPiece.transform.position.y, dropPos.z);
-        draggedPiece.material.color = pieceOriginalColor;
-        
-        draggedPiece = null;
-        draggedCollider = null;
-
-        ClearSquareHighlight();
     }
 
-    async void ProcessMove(string playerMove)
+    void FinalizePromotion(string startPos, string endPos, char promo)
     {
-        if (stockfish != null)
+        var move = new Move(startPos, endPos, Player.White, promo);
+        if (chessGame.IsValidMove(move))
         {
-            string bestMove = await stockfish.GetBestMoveAsync(playerMove);
-            if (!string.IsNullOrEmpty(bestMove))
-            {
-                ExecuteOpponentMove(bestMove);
-            }
+            ExecuteMoveVisuallyAndLogically(move);
+            FireStockfish();
+        }
+        else
+        {
+            // Revert visually if invalid
+            ParsePosition(startPos, out int sx, out int sz);
+            MoveVisually(GetVisualPieceAt(Mathf.RoundToInt(endPos[0]-'a'), Mathf.RoundToInt(endPos[1]-'1')), sx, sz);
         }
     }
 
-    void ExecuteOpponentMove(string move)
+    void ExecuteMoveVisuallyAndLogically(Move move)
     {
-        Debug.Log($"[Chess] AI moved: {move}");
-        if (ParseNotation(move, out int x1, out int z1, out int x2, out int z2))
+        string start = move.OriginalPosition.ToString().ToLower();
+        string end = move.NewPosition.ToString().ToLower();
+        
+        ParsePosition(start, out int sx, out int sz);
+        ParsePosition(end, out int ex, out int ez);
+
+        var pieceBefore = chessGame.GetPieceAt(move.OriginalPosition);
+
+        chessGame.MakeMove(move, true);
+
+        Transform movedPiece = draggedPiece != null ? draggedPiece.transform : GetVisualPieceAt(sx, sz);
+        
+        if (draggedPiece != null)
         {
-            Transform movedPiece = null;
-            Transform capturedPiece = null;
+            Vector3 pos = draggedPiece.transform.position;
+            pos.x = ex;
+            pos.z = ez;
+            pos.y = draggedOriginalY;
+            draggedPiece.transform.position = pos;
+            draggedPiece.material.color = pieceOriginalColor;
             
-            var piecesRoot = GameObject.Find("ChessPieces");
-            if (piecesRoot != null)
+            var anim = draggedPiece.gameObject.AddComponent<ChessPieceHoverAnim>();
+            anim.originalY = draggedOriginalY;
+            anim.targetY = draggedOriginalY;
+        }
+        else if (movedPiece != null)
+        {
+            MoveVisually(movedPiece, ex, ez);
+        }
+
+        // Handle Castling
+        if (pieceBefore != null && char.ToLower(pieceBefore.GetFenCharacter()) == 'k')
+        {
+            if (start == "e1" && end == "g1") MoveVisually(GetVisualPieceAt(7, 0), 5, 0);
+            if (start == "e1" && end == "c1") MoveVisually(GetVisualPieceAt(0, 0), 3, 0);
+            if (start == "e8" && end == "g8") MoveVisually(GetVisualPieceAt(7, 7), 5, 7);
+            if (start == "e8" && end == "c8") MoveVisually(GetVisualPieceAt(0, 7), 3, 7);
+        }
+
+        // Sync captures
+        var piecesRoot = GameObject.Find("ChessPieces");
+        if (piecesRoot != null)
+        {
+            foreach (Transform p in piecesRoot.transform)
             {
-                foreach (Transform piece in piecesRoot.transform)
+                int px = Mathf.RoundToInt(p.position.x);
+                int pz = Mathf.RoundToInt(p.position.z);
+                
+                var logicalPiece = chessGame.GetPieceAt(new Position(GetNotation(px, pz)));
+                if (logicalPiece == null)
                 {
-                    int px = Mathf.RoundToInt(piece.position.x);
-                    int pz = Mathf.RoundToInt(piece.position.z);
-                    
-                    if (px == x1 && pz == z1) movedPiece = piece;
-                    if (px == x2 && pz == z2) capturedPiece = piece;
+                    Destroy(p.gameObject);
                 }
             }
+        }
+        
+        UpdateUI();
+    }
 
-            if (capturedPiece != null)
+    async void FireStockfish()
+    {
+        if (gameOver) return;
+        
+        if (stockfish != null)
+        {
+            string fen = chessGame.GetFen();
+            string bestMoveStr = await stockfish.GetBestMoveAsync(fen);
+            if (!string.IsNullOrEmpty(bestMoveStr))
             {
-                Destroy(capturedPiece.gameObject);
-            }
-
-            if (movedPiece != null)
-            {
-                Vector3 target = movedPiece.position;
-                target.x = x2;
-                target.z = z2;
+                ParsePosition(bestMoveStr.Substring(0, 2), out int sx, out int sz);
+                ParsePosition(bestMoveStr.Substring(2, 2), out int ex, out int ez);
                 
-                var anim = movedPiece.gameObject.AddComponent<ChessPieceHoverAnim>();
-                anim.originalY = target.y; 
-                anim.targetY = target.y; 
-                movedPiece.position = target;
+                char promo = '\0';
+                if (bestMoveStr.Length == 5) promo = char.ToUpper(bestMoveStr[4]);
+                
+                var move = new Move(bestMoveStr.Substring(0, 2), bestMoveStr.Substring(2, 2), Player.Black, promo != '\0' ? promo : default(char?));
+                if (chessGame.IsValidMove(move))
+                {
+                    ExecuteMoveVisuallyAndLogically(move);
+                }
             }
         }
+    }
+
+    void UpdateUI()
+    {
+        string status = "";
+        string turn = chessGame.WhoseTurn == Player.White ? "White's Turn" : "Black's Turn";
+
+        if (chessGame.IsCheckmated(chessGame.WhoseTurn))
+        {
+            status = "CHECKMATE!";
+            gameOver = true;
+        }
+        else if (chessGame.IsStalemated(chessGame.WhoseTurn))
+        {
+            status = "STALEMATE!";
+            gameOver = true;
+        }
+        else if (chessGame.IsInCheck(chessGame.WhoseTurn))
+        {
+            status = "CHECK!";
+        }
+
+        if (ChessGameUI.Instance != null)
+        {
+            ChessGameUI.Instance.UpdateState(turn, status);
+        }
+    }
+
+    Transform GetVisualPieceAt(int x, int z)
+    {
+        var piecesRoot = GameObject.Find("ChessPieces");
+        if (piecesRoot != null)
+        {
+            foreach (Transform p in piecesRoot.transform)
+            {
+                if (Mathf.RoundToInt(p.position.x) == x && Mathf.RoundToInt(p.position.z) == z)
+                    return p;
+            }
+        }
+        return null;
+    }
+
+    void MoveVisually(Transform piece, int tx, int tz)
+    {
+        if (piece == null) return;
+        Vector3 pos = piece.position;
+        pos.x = tx;
+        pos.z = tz;
+        piece.position = pos;
+        
+        var anim = piece.gameObject.GetComponent<ChessPieceHoverAnim>();
+        if (anim == null) anim = piece.gameObject.AddComponent<ChessPieceHoverAnim>();
+        anim.originalY = pos.y;
+        anim.targetY = pos.y;
     }
 
     string GetNotation(int x, int z)
@@ -271,18 +408,10 @@ public class ChessInteractionManager : MonoBehaviour
         return $"{(char)('a' + x)}{z + 1}";
     }
     
-    bool ParseNotation(string notation, out int x1, out int z1, out int x2, out int z2)
+    void ParsePosition(string pos, out int x, out int z)
     {
-        if (notation.Length >= 4)
-        {
-            x1 = notation[0] - 'a';
-            z1 = notation[1] - '1';
-            x2 = notation[2] - 'a';
-            z2 = notation[3] - '1';
-            return true;
-        }
-        x1 = z1 = x2 = z2 = 0;
-        return false;
+        x = pos[0] - 'a';
+        z = pos[1] - '1';
     }
 
     void ClearPieceHighlight()
@@ -290,13 +419,8 @@ public class ChessInteractionManager : MonoBehaviour
         if (hoveredPiece != null)
         {
             hoveredPiece.material.color = pieceOriginalColor;
-            
             var anim = hoveredPiece.GetComponent<ChessPieceHoverAnim>();
-            if (anim != null)
-            {
-                anim.targetY = anim.originalY;
-            }
-            
+            if (anim != null) anim.targetY = anim.originalY;
             hoveredPiece = null;
         }
     }

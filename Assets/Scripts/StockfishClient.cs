@@ -45,7 +45,7 @@ public class StockfishClient : MonoBehaviour
         UnityEngine.Debug.Log("[StockfishClient] Engine started successfully.");
     }
 
-    public async System.Threading.Tasks.Task<string> GetBestMoveAsync(string playerMove)
+    public async System.Threading.Tasks.Task<string> GetBestMoveAsync(string fen)
     {
         if (stockfish == null || stockfish.HasExited)
         {
@@ -53,12 +53,7 @@ public class StockfishClient : MonoBehaviour
             return null;
         }
 
-        if (!string.IsNullOrEmpty(playerMove))
-        {
-            moves.Add(playerMove);
-        }
-
-        Send("position startpos moves " + string.Join(" ", moves));
+        Send("position fen " + fen);
         Send("go movetime 500");
 
         string line;
@@ -66,9 +61,7 @@ public class StockfishClient : MonoBehaviour
         {
             if (line.StartsWith("bestmove"))
             {
-                string bestMove = line.Split(' ')[1];
-                moves.Add(bestMove);
-                return bestMove;
+                return line.Split(' ')[1];
             }
         }
 
