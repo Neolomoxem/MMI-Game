@@ -1,0 +1,18 @@
+{
+  "categories": [
+    {
+      "name": "Recipes",
+      "items": [
+        { "title": "Classic Burger", "content": "<b>Ingredients:</b>\n- <color=green>Lettuce</color>\n- Tomato\n- Patty\n- Bun\n\n<b>Instructions:</b> Cook patty, assemble." },
+        { "title": "Vegan Salad", "content": "<b>Ingredients:</b>\n- <color=green>Lettuce</color>\n- Tomato\n- Onion\n\n<b>Instructions:</b> Chop and serve." }
+      ]
+    },
+    {
+      "name": "Orders",
+      "items": [
+        { "title": "Order #1", "content": "<b>Table 4</b> needs:\n- 1x Classic Burger" },
+        { "title": "Order #2", "content": "<b>Table 2</b> needs:\n- 2x Vegan Salad\n- 1x Classic Burger" }
+      ]
+    }
+  ]
+}
