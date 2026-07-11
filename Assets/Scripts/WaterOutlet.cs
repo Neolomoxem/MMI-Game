@@ -2,19 +2,6 @@ using UnityEngine;
 
 public class WaterOutlet : MonoBehaviour, IInteractableRadial
 {
-    private VoiceSubject _voiceSubject;
-
-    private void Start()
-    {
-        _voiceSubject = GetComponent<VoiceSubject>();
-        if (_voiceSubject == null)
-        {
-            _voiceSubject = gameObject.AddComponent<VoiceSubject>();
-            _voiceSubject.DisplayName = "Water Outlet";
-            _voiceSubject.Keywords = new string[] { "water", "outlet", "faucet", "tap", "sink" };
-        }
-    }
-
     public RadialMenuOption[] GetInteractionOptions(GameObject interactor)
     {
         return new RadialMenuOption[]
@@ -27,9 +14,9 @@ public class WaterOutlet : MonoBehaviour, IInteractableRadial
     private void WashItem(GameObject interactor)
     {
         var carry = interactor.GetComponent<PlayerCarry>();
-        if (carry != null && carry.HeldVoiceObject != null)
+        if (carry != null && carry.HeldItem != null)
         {
-            Debug.Log($"Washing {carry.HeldVoiceObject.DisplayName} at the Water Outlet.");
+            Debug.Log($"Washing {carry.HeldItem.name} at the Water Outlet.");
         }
         else
         {

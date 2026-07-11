@@ -89,6 +89,8 @@ public class VoiceDictationManager : MonoBehaviour
         _voiceCommandAction.canceled += OnVoiceCommandCanceled;
 
         _commandParser = FindAnyObjectByType<VoiceCommandParser>();
+        if (_commandParser != null)
+            _commandParser.OnCommandParsed += OnCommandParsed;
 
         InitializeDictation();
         ApplyIdleUI();
@@ -365,7 +367,6 @@ public class VoiceDictationManager : MonoBehaviour
             if (_commandParser != null)
             {
                 _commandParser.OnDictationResult(finalText);
-                _commandParser.OnCommandParsed += OnCommandParsed;
             }
         }
         else
@@ -418,7 +419,6 @@ public class VoiceDictationManager : MonoBehaviour
             if (_commandParser != null)
             {
                 _commandParser.OnDictationResult(text);
-                _commandParser.OnCommandParsed += OnCommandParsed;
             }
         }
         else
@@ -504,6 +504,18 @@ public class VoiceDictationManager : MonoBehaviour
             // Static phrases: cyan
             _commandText.text = $"<color=#00cccc>{result.staticCommand}</color>";
             _commandBar.color = new Color(0f, 0.1f, 0.15f, 0.5f);
+        }
+        else if (result.IsChessMove)
+        {
+            string subj = result.HasSubject
+                ? $"<color=#ffaa00>{result.subject}</color>"
+                : "<color=#666666>?</color>";
+            string obj = result.HasObject
+                ? $"<color=#ff6688>{result.obj}</color>"
+                : "<color=#666666>?</color>";
+
+            _commandText.text = $"{subj}  <color=#00ff88>move</color>  {obj}";
+            _commandBar.color = new Color(0.05f, 0.05f, 0.1f, 0.5f);
         }
         else if (result.IsSpo)
         {

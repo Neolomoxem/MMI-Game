@@ -30,25 +30,20 @@ public static class VoiceCommandRegistry
 
     public static readonly Dictionary<string, string[]> Predicates = new()
     {
-        { "pick_up", new[] { "pick up", "grab", "take", "lift", "hold", "collect" } },
-        { "drop",    new[] { "drop", "put down", "release", "let go", "throw", "discard" } },
-        { "chop",    new[] { "chop", "cut", "slice", "dice", "mince", "cube" } },
-        { "cook",    new[] { "cook", "fry", "boil", "bake", "grill", "roast", "heat", "simmer" } },
-        { "serve",   new[] { "serve", "plate", "present", "dish up", "deliver" } },
-        { "give",    new[] { "give", "hand", "pass", "i need a", "i need" } },
-        { "mix",     new[] { "mix", "stir", "whisk", "blend", "combine", "fold" } },
-        { "wash",    new[] { "wash", "rinse", "clean", "scrub" } },
-        { "open",    new[] { "open", "unlock", "unwrap", "uncover" } },
-        { "fill",    new[] { "fill", "pour into", "top up" } },
+        { "move",    new[] { "move", "slide", "shift" } },
     };
 
     public static readonly Dictionary<string, string[]> StaticPhrases = new()
     {
         { "what_is_this",  new[] { "what is this", "what's this" } },
         { "who_is_that",   new[] { "who is that", "who's that" } },
-        { "how_much_time", new[] { "how much time is left", "time left", "timer" } },
         { "where_am_i",    new[] { "where am i", "where are we" } },
         { "what_to_do",    new[] { "what should i do", "what now", "help" } },
         { "what_doing",    new[] { "what are you doing", "what you doing", "whatcha doing" } },
+        { "new_game",      new[] { "new game", "start new game", "start a new game" } },
+        { "restart",       new[] { "restart", "restart game", "restart the game" } },
+        { "resign",        new[] { "resign", "i resign", "resign game" } },
+        { "offer_draw",    new[] { "offer draw", "offer a draw", "draw offer" } },
+        { "exit",          new[] { "exit", "quit", "exit game", "quit game" } },
     };
 }

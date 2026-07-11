@@ -28,7 +28,6 @@ public static class CookingObjectFactory
             parent,
             CookingObjectKind.Steak,
             "Steak",
-            new[] { "steak", "the steak", "beef", "meat", "sirloin" },
             1.1f,
             9f,
             18f,
@@ -54,7 +53,6 @@ public static class CookingObjectFactory
             parent,
             CookingObjectKind.Eggs,
             "Eggs",
-            new[] { "eggs", "egg", "the eggs", "the egg", "fried eggs" },
             0.7f,
             6f,
             13f,
@@ -80,7 +78,6 @@ public static class CookingObjectFactory
             parent,
             CookingObjectKind.Tofu,
             "Tofu",
-            new[] { "tofu", "the tofu", "bean curd", "soy", "tofu block" },
             0.85f,
             7f,
             15f,
@@ -104,7 +101,6 @@ public static class CookingObjectFactory
         Transform parent,
         CookingObjectKind kind,
         string displayName,
-        string[] keywords,
         float mass,
         float cookSeconds,
         float burnSeconds,
@@ -128,10 +124,6 @@ public static class CookingObjectFactory
 
         var carriable = root.AddComponent<Carriable>();
         carriable.throwForce = 2f;
-
-        var voice = root.AddComponent<VoiceObject>();
-        voice.DisplayName = displayName;
-        voice.Keywords = keywords;
 
         var cookingObject = root.AddComponent<CookingObject>();
         cookingObject.Configure(kind, displayName, cookSeconds, burnSeconds, rawColor, cookedColor, friedColor, burntColor, System.Array.Empty<Renderer>());

@@ -102,11 +102,6 @@ public static class SousChefSetup
         var rb = sousChef.AddComponent<Rigidbody>();
         rb.isKinematic = true;
 
-        // Add VoiceSubject on the Body so focus/reticle uses the visual center
-        var voiceSubject = body.AddComponent<VoiceSubject>();
-        voiceSubject.DisplayName = "Sous Chef";
-        voiceSubject.Keywords = new[] { "sous chef", "sous", "chef", "helper", "assistant" };
-
         // Select the new object
         Selection.activeGameObject = sousChef;
 

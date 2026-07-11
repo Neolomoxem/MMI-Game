@@ -73,6 +73,11 @@ public class PDAManager : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsurePDAExists()
     {
+        if (GameObject.Find("ChessEnvironment") != null)
+        {
+            return;
+        }
+
         if (FindObjectsByType<PDAManager>().Length > 0)
         {
             return;

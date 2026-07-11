@@ -8,11 +8,25 @@ public static class VoiceDictationSetup
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Initialize()
     {
-        if (Object.FindAnyObjectByType<VoiceDictationManager>() != null)
-            return; // already exists
+        var manager = Object.FindAnyObjectByType<VoiceDictationManager>();
+        GameObject go;
 
-        var go = new GameObject("VoiceManager", typeof(VoiceDictationManager), typeof(VoiceCommandParser), typeof(PlayerFocus));
-        Object.DontDestroyOnLoad(go);
-        Debug.Log("[VoiceDictationSetup] VoiceDictationManager auto-created.");
+        if (manager != null)
+        {
+            go = manager.gameObject;
+        }
+        else
+        {
+            go = new GameObject("VoiceManager");
+            go.AddComponent<VoiceDictationManager>();
+            Object.DontDestroyOnLoad(go);
+            Debug.Log("[VoiceDictationSetup] VoiceDictationManager auto-created.");
+        }
+
+        if (Object.FindAnyObjectByType<VoiceCommandParser>() == null)
+        {
+            go.AddComponent<VoiceCommandParser>();
+        }
+
     }
 }

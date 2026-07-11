@@ -4,63 +4,6 @@ public class IngredientProvider : MonoBehaviour, IInteractableRadial
 {
     public Transform spawnPoint;
 
-    private VoiceCommandParser _commandParser;
-
-    private void Start()
-    {
-        _commandParser = FindAnyObjectByType<VoiceCommandParser>();
-        if (_commandParser != null)
-        {
-            _commandParser.OnCommandParsed += HandleCommand;
-        }
-    }
-
-    private void OnDestroy()
-    {
-        if (_commandParser != null)
-        {
-            _commandParser.OnCommandParsed -= HandleCommand;
-        }
-    }
-
-    private void HandleCommand(VoiceCommandParser.ParseResult result)
-    {
-        if (result.predicate == "give")
-        {
-            if (IsLookingAtMe())
-            {
-                string text = result.rawText.ToLowerInvariant();
-                string typeToSpawn = null;
-                
-                if (text.Contains("tomato")) typeToSpawn = "Tomato";
-                else if (text.Contains("lettuce")) typeToSpawn = "Lettuce";
-                else if (text.Contains("onion")) typeToSpawn = "Onion";
-                else if (text.Contains("cheese")) typeToSpawn = "Cheese";
-                else if (text.Contains("bread")) typeToSpawn = "Bread";
-
-                if (typeToSpawn != null)
-                {
-                    var playerCarry = FindAnyObjectByType<PlayerCarry>();
-                    SpawnIngredient(typeToSpawn, playerCarry);
-                    Debug.Log($"[IngredientProvider] Voice command triggered spawn of {typeToSpawn}");
-                }
-            }
-        }
-    }
-
-    private bool IsLookingAtMe()
-    {
-        var cam = Camera.main;
-        if (cam == null) return false;
-        var ray = new Ray(cam.transform.position, cam.transform.forward);
-        if (Physics.Raycast(ray, out var hit, 5f))
-        {
-            var provider = hit.collider.GetComponentInParent<IngredientProvider>();
-            if (provider == this) return true;
-        }
-        return false;
-    }
-
     public RadialMenuOption[] GetInteractionOptions(GameObject interactor)
     {
         var playerCarry = interactor.GetComponent<PlayerCarry>();
@@ -115,10 +58,6 @@ public class IngredientProvider : MonoBehaviour, IInteractableRadial
         rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
         var carriable = go.AddComponent<Carriable>();
-
-        var vo = go.AddComponent<VoiceObject>();
-        vo.DisplayName = itemName;
-        vo.Keywords = new[] { itemName.ToLower(), "the " + itemName.ToLower() };
 
         return carriable;
     }

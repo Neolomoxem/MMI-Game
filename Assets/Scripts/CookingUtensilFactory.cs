@@ -16,9 +16,7 @@ public static class CookingUtensilFactory
 
     public static GameObject CreatePot(Vector3 position, Transform parent = null)
     {
-        var root = CreateRoot("Pot", position, parent, 1.35f,
-            "Pot",
-            new[] { "pot", "the pot", "cooking pot", "stock pot", "saucepan", "boiling pot", "boil" });
+        var root = CreateRoot("Pot", position, parent, 1.35f);
 
         AddPotWalls(root);
         AddCylinder(root, "Pot Interior Bottom", PotLocal(new Vector3(0f, 0.16f, 0f)), new Vector3(0.62f, 0.02f, 0.62f), DarkSteel, createCollider: false);
@@ -39,9 +37,7 @@ public static class CookingUtensilFactory
 
     public static GameObject CreatePan(Vector3 position, Transform parent = null)
     {
-        var root = CreateRoot("Pan", position, parent, 1.1f,
-            "Pan",
-            new[] { "pan", "the pan", "frying pan", "skillet", "saute pan", "cook pan", "fry" });
+        var root = CreateRoot("Pan", position, parent, 1.1f);
 
         AddCylinder(root, "Pan Body", PanLocal(new Vector3(0f, 0.12f, 0f)), new Vector3(0.84f, 0.09f, 0.84f), DarkSteel, createCollider: false);
         AddCylinder(root, "Pan Inner Surface", PanLocal(new Vector3(0f, 0.22f, 0f)), new Vector3(0.72f, 0.018f, 0.72f), NonStick, createCollider: false);
@@ -77,9 +73,7 @@ public static class CookingUtensilFactory
 
     public static GameObject CreateMixingBowl(Vector3 position, Transform parent = null)
     {
-        var root = CreateRoot("Mixing Bowl", position, parent, 0.95f,
-            "Mixing Bowl",
-            new[] { "mixing bowl", "the mixing bowl", "bowl", "the bowl", "mix bowl", "mixing vessel", "stir bowl" });
+        var root = CreateRoot("Mixing Bowl", position, parent, 0.95f);
 
         AddSphere(root, "Rounded Bowl Body", new Vector3(0f, 0.23f, 0f), new Vector3(0.86f, 0.36f, 0.86f), BowlOuter);
         AddCylinder(root, "Bowl Cutaway Shadow", new Vector3(0f, 0.38f, 0f), new Vector3(0.78f, 0.035f, 0.78f), BowlInner);
@@ -91,7 +85,7 @@ public static class CookingUtensilFactory
         return root;
     }
 
-    private static GameObject CreateRoot(string name, Vector3 position, Transform parent, float mass, string displayName, string[] keywords)
+    private static GameObject CreateRoot(string name, Vector3 position, Transform parent, float mass)
     {
         var root = new GameObject(name);
         root.transform.SetParent(parent);
@@ -103,10 +97,6 @@ public static class CookingUtensilFactory
         rb.mass = mass;
 
         root.AddComponent<Carriable>();
-
-        var voice = root.AddComponent<VoiceObject>();
-        voice.DisplayName = displayName;
-        voice.Keywords = keywords;
 
         return root;
     }

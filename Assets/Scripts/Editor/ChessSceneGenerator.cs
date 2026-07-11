@@ -62,6 +62,19 @@ public class ChessSceneGenerator : MonoBehaviour
                 
                 bool isLight = (x + z) % 2 != 0;
                 square.GetComponent<MeshRenderer>().material = isLight ? lightMat : darkMat;
+
+                // Faint Notation Label
+                var textGo = new GameObject("Notation");
+                textGo.transform.parent = board.transform;
+                textGo.transform.position = new Vector3(x - 0.35f, 0.102f, z - 0.35f);
+                textGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                
+                var tm = textGo.AddComponent<TextMesh>();
+                tm.text = $"{(char)('a' + x)}{z + 1}";
+                tm.fontSize = 32;
+                tm.characterSize = 0.05f;
+                tm.color = isLight ? new Color(0.2f, 0.2f, 0.2f, 0.4f) : new Color(0.8f, 0.8f, 0.8f, 0.4f);
+                tm.anchor = TextAnchor.MiddleCenter;
             }
         }
 

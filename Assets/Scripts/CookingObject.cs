@@ -127,12 +127,6 @@ public class CookingObject : MonoBehaviour
             return false;
         }
 
-        var voice = container.GetComponent<VoiceObject>();
-        if (voice != null && voice.DisplayName == "Pan")
-        {
-            return true;
-        }
-
         return container.name.Contains("Pan");
     }
 
