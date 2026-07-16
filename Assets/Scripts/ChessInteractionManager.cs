@@ -53,6 +53,8 @@ public class ChessInteractionManager : MonoBehaviour
     public Color squareHighlightColor = new Color(0.2f, 0.8f, 1f);
     public float hoverFloatHeight = 0.5f;
     public float dragHeight = 1.5f;
+    public float moveAnimationDuration = 0.35f;
+    public float moveAnimationLiftHeight = 0.35f;
     public Key gameMenuKey = Key.Escape;
     public Key alternateGameMenuKey = Key.M;
 
@@ -79,6 +81,7 @@ public class ChessInteractionManager : MonoBehaviour
 
         chessGame = new ChessGame();
         EnsureInteractionMenuController();
+        InitializeBoardPositions();
         CacheStartingPieces();
 
         var uiGo = new GameObject("ChessUI");
@@ -186,8 +189,7 @@ public class ChessInteractionManager : MonoBehaviour
                 if (hit.transform.parent != null && hit.transform.parent.name == "ChessPieces")
                 {
                     // Check if it belongs to white!
-                    int px = Mathf.RoundToInt(hit.transform.position.x);
-                    int pz = Mathf.RoundToInt(hit.transform.position.z);
+                    GetPieceBoardCoordinates(hit.transform, out int px, out int pz);
                     var logicalPiece = chessGame.GetPieceAt(new Position(GetNotation(px, pz)));
                     if (logicalPiece != null && logicalPiece.Owner == Player.White)
                     {
@@ -226,8 +228,7 @@ public class ChessInteractionManager : MonoBehaviour
 
     void GrabPiece(Renderer piece)
     {
-        dragStartX = Mathf.RoundToInt(piece.transform.position.x);
-        dragStartZ = Mathf.RoundToInt(piece.transform.position.z);
+        GetPieceBoardCoordinates(piece.transform, out dragStartX, out dragStartZ);
         draggedPiece = piece;
         
         var anim = draggedPiece.GetComponent<ChessPieceHoverAnim>();
@@ -240,6 +241,10 @@ public class ChessInteractionManager : MonoBehaviour
         {
             draggedOriginalY = draggedPiece.transform.position.y;
         }
+
+        var moveAnim = draggedPiece.GetComponent<ChessPieceMoveAnim>();
+        if (moveAnim != null)
+            Destroy(moveAnim);
 
         draggedCollider = draggedPiece.GetComponent<Collider>();
         if (draggedCollider != null) draggedCollider.enabled = false;
@@ -381,8 +386,7 @@ public class ChessInteractionManager : MonoBehaviour
             return false;
         }
 
-        int startX = Mathf.RoundToInt(selectedPiece.transform.position.x);
-        int startZ = Mathf.RoundToInt(selectedPiece.transform.position.z);
+        GetPieceBoardCoordinates(selectedPiece.transform, out int startX, out int startZ);
         string startPos = GetNotation(startX, startZ);
         var logicalPiece = chessGame.GetPieceAt(new Position(startPos));
         if (logicalPiece == null || logicalPiece.Owner != Player.White)
@@ -481,6 +485,10 @@ public class ChessInteractionManager : MonoBehaviour
 
             if (candidates.Count > 1)
             {
+                var hoveredCandidate = ResolveHoveredCandidate(candidates);
+                if (hoveredCandidate != null)
+                    return hoveredCandidate;
+
                 failure = $"ambiguous target piece: {DescribeCandidates(candidates)}";
                 return null;
             }
@@ -514,6 +522,14 @@ public class ChessInteractionManager : MonoBehaviour
 
         if (candidates.Count > 1)
         {
+            var hoveredCandidate = ResolveHoveredCandidate(candidates);
+            if (hoveredCandidate != null)
+            {
+                targetX = hoveredCandidate.TargetX;
+                targetZ = hoveredCandidate.TargetZ;
+                return hoveredCandidate.Renderer;
+            }
+
             failure = $"ambiguous relative move: {DescribeCandidates(candidates)}";
             return null;
         }
@@ -535,8 +551,7 @@ public class ChessInteractionManager : MonoBehaviour
 
         foreach (Transform pieceTransform in piecesRoot.transform)
         {
-            int sourceX = Mathf.RoundToInt(pieceTransform.position.x);
-            int sourceZ = Mathf.RoundToInt(pieceTransform.position.z);
+            GetPieceBoardCoordinates(pieceTransform, out int sourceX, out int sourceZ);
             if (!IsBoardCoordinate(sourceX, sourceZ))
                 continue;
 
@@ -585,8 +600,7 @@ public class ChessInteractionManager : MonoBehaviour
 
         foreach (Transform pieceTransform in piecesRoot.transform)
         {
-            int sourceX = Mathf.RoundToInt(pieceTransform.position.x);
-            int sourceZ = Mathf.RoundToInt(pieceTransform.position.z);
+            GetPieceBoardCoordinates(pieceTransform, out int sourceX, out int sourceZ);
             if (!IsBoardCoordinate(sourceX, sourceZ) || (sourceX == targetX && sourceZ == targetZ))
                 continue;
 
@@ -609,6 +623,34 @@ public class ChessInteractionManager : MonoBehaviour
         }
 
         return candidates;
+    }
+
+    private Renderer ResolveHoveredCandidate(List<Renderer> candidates)
+    {
+        if (hoveredPiece == null || candidates == null)
+            return null;
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate == hoveredPiece)
+                return candidate;
+        }
+
+        return null;
+    }
+
+    private VoiceMoveCandidate ResolveHoveredCandidate(List<VoiceMoveCandidate> candidates)
+    {
+        if (hoveredPiece == null || candidates == null)
+            return null;
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate.Renderer == hoveredPiece)
+                return candidate;
+        }
+
+        return null;
     }
 
     private bool MatchesVoicePieceHint(char fenCharacter, string pieceName)
@@ -735,6 +777,10 @@ public class ChessInteractionManager : MonoBehaviour
             selectedPiece.transform.position = pos;
             Destroy(anim);
         }
+
+        var moveAnim = selectedPiece.GetComponent<ChessPieceMoveAnim>();
+        if (moveAnim != null)
+            Destroy(moveAnim);
     }
 
     private bool HandleGameMenuInput()
@@ -1107,8 +1153,7 @@ public class ChessInteractionManager : MonoBehaviour
         if (piece == null)
             return "none";
 
-        int x = Mathf.RoundToInt(piece.transform.position.x);
-        int z = Mathf.RoundToInt(piece.transform.position.z);
+        GetPieceBoardCoordinates(piece.transform, out int x, out int z);
         if (!IsBoardCoordinate(x, z))
             return $"{piece.name} @ {x},{z}";
 
@@ -1130,12 +1175,9 @@ public class ChessInteractionManager : MonoBehaviour
         pos.z = z;
         pos.y = draggedOriginalY;
         
-        draggedPiece.transform.position = pos;
+        SetPieceBoardPosition(draggedPiece.transform, x, z);
+        AnimatePieceTo(draggedPiece.transform, pos);
         draggedPiece.material.color = pieceOriginalColor;
-        
-        var anim = draggedPiece.gameObject.AddComponent<ChessPieceHoverAnim>();
-        anim.originalY = draggedOriginalY;
-        anim.targetY = draggedOriginalY;
     }
 
     void FinalizePromotion(string startPos, string endPos, char promo)
@@ -1184,12 +1226,9 @@ public class ChessInteractionManager : MonoBehaviour
             pos.x = ex;
             pos.z = ez;
             pos.y = draggedOriginalY;
-            draggedPiece.transform.position = pos;
+            SetPieceBoardPosition(draggedPiece.transform, ex, ez);
+            AnimatePieceTo(draggedPiece.transform, pos);
             draggedPiece.material.color = pieceOriginalColor;
-            
-            var anim = draggedPiece.gameObject.AddComponent<ChessPieceHoverAnim>();
-            anim.originalY = draggedOriginalY;
-            anim.targetY = draggedOriginalY;
         }
         else if (movedPiece != null)
         {
@@ -1211,8 +1250,10 @@ public class ChessInteractionManager : MonoBehaviour
         {
             foreach (Transform p in piecesRoot.transform)
             {
-                int px = Mathf.RoundToInt(p.position.x);
-                int pz = Mathf.RoundToInt(p.position.z);
+                if (p == movedPiece)
+                    continue;
+
+                GetPieceBoardCoordinates(p, out int px, out int pz);
                 
                 var logicalPiece = chessGame.GetPieceAt(new Position(GetNotation(px, pz)));
                 if (logicalPiece == null)
@@ -1287,7 +1328,8 @@ public class ChessInteractionManager : MonoBehaviour
         {
             foreach (Transform p in piecesRoot.transform)
             {
-                if (Mathf.RoundToInt(p.position.x) == x && Mathf.RoundToInt(p.position.z) == z)
+                GetPieceBoardCoordinates(p, out int px, out int pz);
+                if (px == x && pz == z)
                     return p;
             }
         }
@@ -1300,12 +1342,63 @@ public class ChessInteractionManager : MonoBehaviour
         Vector3 pos = piece.position;
         pos.x = tx;
         pos.z = tz;
-        piece.position = pos;
-        
-        var anim = piece.gameObject.GetComponent<ChessPieceHoverAnim>();
-        if (anim == null) anim = piece.gameObject.AddComponent<ChessPieceHoverAnim>();
-        anim.originalY = pos.y;
-        anim.targetY = pos.y;
+        SetPieceBoardPosition(piece, tx, tz);
+        AnimatePieceTo(piece, pos);
+    }
+
+    private void AnimatePieceTo(Transform piece, Vector3 targetPosition)
+    {
+        if (piece == null)
+            return;
+
+        var hoverAnim = piece.GetComponent<ChessPieceHoverAnim>();
+        if (hoverAnim != null)
+            Destroy(hoverAnim);
+
+        var moveAnim = piece.GetComponent<ChessPieceMoveAnim>();
+        if (moveAnim == null)
+            moveAnim = piece.gameObject.AddComponent<ChessPieceMoveAnim>();
+
+        moveAnim.Begin(targetPosition, moveAnimationDuration, moveAnimationLiftHeight);
+    }
+
+    private void InitializeBoardPositions()
+    {
+        var piecesRoot = GameObject.Find("ChessPieces");
+        if (piecesRoot == null)
+            return;
+
+        foreach (Transform piece in piecesRoot.transform)
+            SetPieceBoardPosition(
+                piece,
+                Mathf.RoundToInt(piece.position.x),
+                Mathf.RoundToInt(piece.position.z));
+    }
+
+    private static void SetPieceBoardPosition(Transform piece, int x, int z)
+    {
+        if (piece == null)
+            return;
+
+        var boardPosition = piece.GetComponent<ChessPieceBoardPosition>();
+        if (boardPosition == null)
+            boardPosition = piece.gameObject.AddComponent<ChessPieceBoardPosition>();
+
+        boardPosition.Set(x, z);
+    }
+
+    private static void GetPieceBoardCoordinates(Transform piece, out int x, out int z)
+    {
+        var boardPosition = piece != null ? piece.GetComponent<ChessPieceBoardPosition>() : null;
+        if (boardPosition != null)
+        {
+            x = boardPosition.X;
+            z = boardPosition.Z;
+            return;
+        }
+
+        x = piece != null ? Mathf.RoundToInt(piece.position.x) : 0;
+        z = piece != null ? Mathf.RoundToInt(piece.position.z) : 0;
     }
 
     string GetNotation(int x, int z)

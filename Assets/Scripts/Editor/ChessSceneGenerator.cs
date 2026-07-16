@@ -78,7 +78,7 @@ public class ChessSceneGenerator : MonoBehaviour
             }
         }
 
-        // 5. Spawn Placeholder Pieces
+        // 5. Spawn Pieces
         var piecesRoot = new GameObject("ChessPieces");
         piecesRoot.transform.parent = env.transform;
 
@@ -106,7 +106,7 @@ public class ChessSceneGenerator : MonoBehaviour
             CreatePiece($"Black_Pawn_{x}", x, 6, PrimitiveType.Cylinder, blackMat, 0.6f);
         }
 
-        // Spawn other placeholder pieces (just simple cubes for now to indicate positions)
+        // Spawn the full back ranks.
         int[] backRanks = new int[] { 0, 7 };
         Material[] mats = new Material[] { whiteMat, blackMat };
         string[] colors = new string[] { "White", "Black" };
@@ -129,6 +129,8 @@ public class ChessSceneGenerator : MonoBehaviour
             CreatePiece($"{c}_Queen", 3, z, PrimitiveType.Sphere, mat, 0.8f);
             CreatePiece($"{c}_King", 4, z, PrimitiveType.Cube, mat, 1.2f);
         }
+
+        ChessPieceVisuals.ApplyToScene(piecesRoot.transform);
 
         Debug.Log("Chess Scene generated successfully.");
     }

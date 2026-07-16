@@ -228,6 +228,25 @@ public class VoiceDictationManager : MonoBehaviour
         textRect.offsetMin = new Vector2(56f, 0f);
         textRect.offsetMax = new Vector2(-20f, 0f);
 
+        // Required attribution for the chess piece mesh set, kept subtle and
+        // layered over the lower-right of the voice bar.
+        var attributionGo = new GameObject("ChessPieceAttribution", typeof(Text));
+        attributionGo.transform.SetParent(bgGo.transform, false);
+        var attributionText = attributionGo.GetComponent<Text>();
+        attributionText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        attributionText.fontSize = 11;
+        attributionText.text = "\u201cChess Pieces Low Poly (fixed)\u201d by Adventure Dude \u00b7 CC BY 4.0";
+        attributionText.alignment = TextAnchor.LowerRight;
+        attributionText.color = new Color(1f, 1f, 1f, 0.56f);
+        attributionText.raycastTarget = false;
+
+        var attributionRect = attributionGo.GetComponent<RectTransform>();
+        attributionRect.anchorMin = new Vector2(1f, 0f);
+        attributionRect.anchorMax = new Vector2(1f, 0f);
+        attributionRect.pivot = new Vector2(1f, 0f);
+        attributionRect.sizeDelta = new Vector2(430f, 22f);
+        attributionRect.anchoredPosition = new Vector2(-14f, 6f);
+
         // ── Second bar: parsed command display ──
         var cmdGo = new GameObject("CommandPanel", typeof(Image));
         cmdGo.transform.SetParent(canvasGo.transform, false);
